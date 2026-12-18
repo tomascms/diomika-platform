@@ -60,7 +60,9 @@ flowchart LR
 - CSP estrita sem `unsafe-inline`/`unsafe-eval`, HSTS preload, COOP/CORP — verificadas no CI
   ([`verify_csp.py`](deploy/verify_csp.py)) depois de um incidente real em que a CSP partiu os formulários.
 - Turnstile + rate limiting em três camadas (Cloudflare, Redis por IP/utilizador, concorrência do uvicorn).
-- Sessões do backoffice com expiração absoluta e por inactividade, revogáveis, uma por utilizador.
+- Backoffice: rotas de admin bloqueadas no WAF sem o cabeçalho secreto do instalador; desde a 1.5.0 esse gate basta
+  para entrar (decisão do dono, `ADMIN_DESKTOP_AUTOLOGIN=1`; apagar a variável repõe o login com palavra-passe e as
+  sessões com expiração absoluta e por inactividade, revogáveis, uma por utilizador).
 - RLS na BD, guarda SSRF nas saídas HTTP, verificação de que nenhum segredo vai no bundle,
   gitleaks/Trivy/Bandit no CI, logs com segredos e emails mascarados.
 
@@ -68,13 +70,15 @@ flowchart LR
 - Deploy da API sem corte: o Render só troca de versão quando `/health/live` responde; vigia de 10 em 10 min à API e à loja.
 - Backup diário da BD (incluindo utilizadores do backoffice) no GitHub Actions, verificado com `pg_restore --list`; idempotência nos formulários
   (`Idempotency-Key`) e *outbox* para emails que falham.
-- Logs JSON estruturados com `request_id`, Sentry, `/metrics` Prometheus protegido, UptimeRobot.
+- Logs JSON estruturados com `request_id`, Sentry, Axiom, `/metrics` Prometheus protegido, UptimeRobot e alertas
+  do vigia por ntfy; PostHog na loja só com consentimento.
 - Auditoria de requisitos não funcionais com correcções e medições:
   [`docs/conformidade-rnf.md`](docs/conformidade-rnf.md).
 
 **Backoffice desktop**
-- Actualizações automáticas com assinatura própria verificada antes de instalar
-  ([`update-signature.cjs`](backoffice-desktop/electron/update-signature.cjs)), sem certificado pago.
+- Instalado à mão a cada versão (Windows construído no PC, `.dmg` do Mac no CI). O actualizador com manifesto assinado
+  em Ed25519 ([`update-signature.cjs`](backoffice-desktop/electron/update-signature.cjs)) está no código, mas
+  não há versões publicadas para ele desde a 1.5.0.
 - Etiquetas Brother (.lbx) editáveis no P-touch: o modelo do cliente (papel, margens, logo, QR, EAN-13 e texto)
   com os dados de cada produto ([`etiquetaLbx.js`](backoffice-desktop/src/lib/etiquetaLbx.js)).
 - Criação de modelos guiada: categoria, família e subcategoria escolhidas antes do formulário, que
@@ -107,7 +111,7 @@ flowchart LR
 | Render free + vigia que o mantém acordado | 0 €/mês, sem cartão; deploy a cada push | 1 só instância, 0,1 CPU, disco efémero (estado no Supabase) |
 | Cache no edge com versão do catálogo | Visitantes servidos perto deles; a API em Frankfurt pesa ainda menos | Pedido extra de versão a cada 5 s por PoP |
 | Miniaturas geradas no upload | Transformação de imagens da Supabase é paga | Backfill para imagens antigas |
-| 1 worker uvicorn + `asyncio.to_thread` para I/O síncrono | Cabe em 1 GB de RAM | Débito limitado na origem (o edge absorve leituras) |
+| 1 worker uvicorn + `asyncio.to_thread` para I/O síncrono | Cabe nos 512 MB de RAM do Render free | Débito limitado na origem (o edge absorve leituras) |
 | Pré-renderização no build em vez de SSR | Páginas estáticas, sem servidor de render | Conteúdo visível montado em JS |
 | Backoffice desktop em vez de web | Rotas de admin bloqueadas no WAF sem o cabeçalho secreto da app, além do token | Distribuição e actualização automática próprias |
 

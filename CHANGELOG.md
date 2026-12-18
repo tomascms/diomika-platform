@@ -3,6 +3,28 @@
 Versão única do ecossistema em `backend-api/core/version.py`. Backoffice com versão própria
 em `backoffice-desktop/package.json`.
 
+## Segurança e CI — 2026-11-18 a 2026-12-13
+
+- Loja: DOMPurify 3.5.1 (GHSA-hrxw-jjj6-2g2j, chega pelo `posthog-js`).
+- Security Scanning: ignora GHSA-fc5q-39xc-vjpf (picomatch, sem versão corrigida; só entra no build, não no que é servido).
+- Espelho público: o backup da BD fica só como referência em `ops/workflows/` (sem segredos lá, falhava todos os dias).
+
+## API — 2026-11-17
+
+- Upload de fotos aceita até 15 MB (fotos de telemóvel davam HTTP 413 no backoffice); o servidor reduz a 1600 px antes
+  de guardar. O resto da API mantém o limite de 2 MB por pedido.
+
+## Loja, API e backoffice — 2026-11-14
+
+- Cores com várias imagens (`imagens`, por ordem; `imagem` continua a ser a primeira). No backoffice o painel de cores
+  aceita várias fotos por cor (miniaturas, «principal», remover). Migração `db/migrations/2026-11-14_cores_varias_imagens.sql`
+  (aditiva, idempotente).
+- Etiqueta Brother: passa a ser o modelo `.lbx` acertado pelo cliente no P-touch Editor, só com os dados de cada produto
+  (legenda em 1 ou 2 linhas, EAN-13, QR da loja e do produto, «Made in …» em vez de «Fabricado em …»); sai a imagem única
+  a 300 DPI da 1.5.11. Mensagem clara quando o `.lbx` está aberto noutra aplicação. A lista de produtos traz o `made_in`
+  do modelo.
+- Loja: o texto da cor passa de «Cor 12 — Azul Ciano» para «12 — Azul Ciano» (o nome acessível continua «Cor 12»).
+
 ## Loja — 2026-11-14
 
 - Catálogo para imprimir: folhas A4 com 3 espaços iguais por página (só ao imprimir ou guardar em PDF; no site a página é a normal, com os modelos seguidos por categoria). O modelo com mais atributos, cores ou códigos de barras encolhe até caber no seu espaço; os códigos de barras passam à linha seguinte em vez de sair da folha. Sem página em branco no fim do PDF.

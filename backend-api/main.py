@@ -1,8 +1,8 @@
 """
 API FastAPI da Diomika (catálogo, orçamentos, contacto, admin local-only).
 
-Arranque local (dev): porta 8001. Docker compose / VM: :8000. Backoffice cliente → https://api.diomika.com.
-Produção: GCP e2-micro + Cloudflare Tunnel → api.diomika.com
+Arranque local (dev): porta 8001. Docker compose: :8000. Backoffice cliente → https://api.diomika.com.
+Produção: Docker no Render (plano free, Frankfurt), atrás do proxy da Cloudflare → api.diomika.com
 """
 import asyncio
 import logging

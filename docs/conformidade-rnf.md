@@ -4,11 +4,12 @@ Medido a 2026-10-23, depois do deploy de `f314882` (loja) e `aa8a9b0` (API) (loj
 ✅ cumpre (medido) · 🟡 parcial · ❌ não cumpre · ⛔ impossível com orçamento 0 € · — não aplicável.
 
 > Medido quando a API corria numa VM da Google nos EUA. Desde 2026-11-03 corre no Render free (Frankfurt), com o
-> backup diário no GitHub Actions; os números da API não foram medidos de novo.
+> backup diário no GitHub Actions; os números da API não foram medidos de novo. As linhas que dependem do servidor
+> (contexto, uptime, capacidade, RTO, zero downtime) já descrevem o Render.
 
 **Contexto que decide muita coisa:** a loja é B2B de pedidos de orçamento. Não há pagamentos,
-cartões, cupões, frete, antifraude, checkout com dinheiro, ERP nem stock. A API corre numa única VM
-e2-micro gratuita (1 GB de RAM, EUA) e a base de dados no Supabase Free (Irlanda).
+cartões, cupões, frete, antifraude, checkout com dinheiro, ERP nem stock. A API corre numa única instância
+do Render free (512 MB de RAM, 0,1 CPU, Frankfurt) e a base de dados no Supabase Free (Irlanda).
 
 ## 1. Desempenho
 | Requisito | Estado | Evidência |
@@ -16,9 +17,9 @@ e2-micro gratuita (1 GB de RAM, EUA) e a base de dados no Supabase Free (Irlanda
 | LCP ≤ 2,5 s (4G) | 🟡 | Em produção, ecrã de telemóvel, rede rápida: página inicial 0,64 s; produto nunca visitado 1,0–1,7 s (era 3,9 s — *preload* da imagem + 26 detalhes pré-aquecidos em Redis). **Não medido com 4G real.** |
 | INP ≤ 200 ms | 🟡 | Interacções simples (menu, cores, quantidade), sem tarefas longas conhecidas; **não medido em campo**. |
 | CLS ≤ 0,1 | ✅ | Era 0,9 (rodapé) e 0,151 (filtros da categoria). Agora 0,000 em início, categoria e produto no telemóvel; 0,044 na categoria em computador. |
-| TTFB p95 < 200 ms | 🟡 | Via edge (o que o visitante usa): 153–196 ms (p95, a partir de Portugal). API directa na VM dos EUA: p50 ~300 ms ⛔ (geografia). |
+| TTFB p95 < 200 ms | 🟡 | Via edge (o que o visitante usa): 153–196 ms (p95, a partir de Portugal). API directa na VM dos EUA (antes do Render): p50 ~300 ms ⛔ (geografia); não medido de novo em Frankfurt. |
 | Timeout 2000 ms a terceiros | 🟡 | Sem frete/antifraude (—). Edge→API 2 s/8 s; Supabase 15 s (ligação 3 s); Turnstile 10 s; SMTP 30 s. |
-| ≥ 500 RPS | ⛔ | Catálogo e páginas servidos pela Cloudflare (escala global). A origem (1 worker, 1 GB) não foi testada a 500 RPS e não os aguenta; limite de concorrência devolve 503 em vez de cair. |
+| ≥ 500 RPS | ⛔ | Catálogo e páginas servidos pela Cloudflare (escala global). A origem (1 worker, 512 MB, 0,1 CPU) não foi testada a 500 RPS e não os aguenta; limite de concorrência devolve 503 em vez de cair. |
 
 ## 2. Segurança e privacidade
 | Requisito | Estado | Evidência |
@@ -36,10 +37,10 @@ e2-micro gratuita (1 GB de RAM, EUA) e a base de dados no Supabase Free (Irlanda
 ## 3. Escalabilidade e disponibilidade
 | Requisito | Estado | Evidência |
 |---|---|---|
-| 99,95 % de uptime | ⛔ | 1 VM. A loja e o catálogo continuam a abrir com a API em baixo (cache no edge até 7 dias); formulários não. |
+| 99,95 % de uptime | ⛔ | 1 instância do Render free. A loja e o catálogo continuam a abrir com a API em baixo (cache no edge até 7 dias); formulários não. |
 | Multi-AZ com failover DNS | ⛔ | Exige 2.ª instância/serviço pago. |
 | Auto-scaling (CPU 70 % / RAM 80 %) | ⛔ | Sem grupo de instâncias no plano gratuito. |
-| 15 000 utilizadores / 2 000 pedidos/min | ⛔ | Navegação: Cloudflare aguenta. Pedidos: limitados pela VM gratuita. |
+| 15 000 utilizadores / 2 000 pedidos/min | ⛔ | Navegação: Cloudflare aguenta. Pedidos: limitados pela instância gratuita. |
 
 ## 4. Usabilidade e acessibilidade
 | Requisito | Estado | Evidência |
@@ -54,12 +55,12 @@ e2-micro gratuita (1 GB de RAM, EUA) e a base de dados no Supabase Free (Irlanda
 | Circuit breaker de frete | — | Sem frete. Equivalente: edge serve a última versão do catálogo se a API falhar. |
 | Idempotency-Key | ✅ | Pedido de orçamento e contacto enviam `Idempotency-Key`; em produção o orçamento sem chave é rejeitado (teste `test_orcamento_requires_idempotency_in_production`). |
 | RPO ≤ 5 min | ⛔ | Backup diário (RPO 24 h); objectivo realista a 0 €: BD 24 h, fotos 7 dias. Réplica/PITR exigem Supabase pago. Artefactos do GitHub Actions, 14 dias (runbook §8b). |
-| RTO < 30 min | 🟡 | Restauro testado (contagens iguais à produção). Recuo da API: imagem anterior em segundos; da loja: 1 clique. Rebuild completo da VM ~25–40 min; RTO realista da API: 2 h, com o catálogo servido pelo edge (cenários no runbook §8b). |
+| RTO < 30 min | 🟡 | Restauro testado (contagens iguais à produção). Recuo da API: imagem anterior em segundos; da loja: 1 clique. Recriar o serviço no Render (cenário 1 do runbook §8b); RTO realista da API: 2 h, com o catálogo servido pelo edge (cenários no runbook §8b). |
 
 ## 6. Manutenção e CI/CD
 | Requisito | Estado | Evidência |
 |---|---|---|
-| Zero downtime | 🟡 | Loja ✅ (deploy atómico Pages). API ❌: ~10–20 s sem resposta ao trocar o contentor (catálogo segue servido pelo edge; formulários falham nesse intervalo). Blue-green numa e2-micro de 1 GB não cabe. |
+| Zero downtime | 🟡 | Loja ✅ (deploy atómico Pages). API: o Render só troca de versão quando `/health/live` responde (na VM havia ~10–20 s sem resposta); não medido de novo. Com uma só instância, um reinício ou falha ainda corta os formulários (o catálogo segue servido pelo edge). |
 | Cobertura ≥ 80 % | ❌ | 57 %. O CI passa a falhar abaixo de 56 % (`3aabe6d`); subir a 80 % exige ~2 000 linhas de testes. |
 | Modularidade | 🟡 | Rotas / serviços / modelos separados; sem domínio de pagamentos. Não é Clean Architecture formal. |
 
