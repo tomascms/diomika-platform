@@ -1,6 +1,6 @@
 # Imagem partilhada para API e workers (Railway, VPS, etc.)
 # Imagem base por digest (SEG-06): actualizar de propósito (docker buildx imagetools inspect python:3.12-slim).
-FROM python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 WORKDIR /app
 
