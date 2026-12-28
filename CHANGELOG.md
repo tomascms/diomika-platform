@@ -3,6 +3,44 @@
 Versão única do ecossistema em `backend-api/core/version.py`. Backoffice com versão própria
 em `backoffice-desktop/package.json`.
 
+## Worker de email e dependências — 2026-12-28
+
+- **Worker de email: um timeout do Supabase já não rebenta o ciclo** (Sentry, 2026-12-25: `ReadTimeout` ao gravar o
+  estado). O estado só é regravado quando há mensagens novas (antes eram até 5000 chaves a cada 30 s, ~2900
+  escritas/dia) e o upsert em `app_state`, idempotente, repete uma vez depois de um timeout. Nada se perdia: o
+  `_is_duplicate` evita registar duas vezes a mesma resposta.
+- fastapi 0.168.5, python-multipart 0.0.37, supabase 2.34.3, reportlab 5.2, boto3 1.45.8; `requirements.lock`
+  regenerado.
+- pip-audit ignora a CVE-2026-137940 do Pillow 13.0.0 (ainda sem versão corrigida): só se explora com `ImageMath`,
+  que a API não usa. Tirar a excepção quando sair o Pillow corrigido.
+
+## Dependências — 2026-12-18
+
+- **Sentry sem tokens nem dados pessoais.** As variáveis locais dos stack traces levavam para o Sentry o pedido
+  inteiro: o `Authorization: Bearer` do backoffice, o IP e os emails dos formulários; o corpo, a query string e o
+  cabeçalho `x-diomika-desktop` (o gate do instalador) iam também. Desligado (`include_local_variables`/
+  `stack_frame_variables`, `data_collection` sem identidade, cookies, corpos, query strings, cabeçalhos de IP nem o
+  gate). Teste `tests/test_sentry_privacidade.py`. Ver no Sentry se há eventos de pedidos do backoffice; havendo, apagá-los
+  e rodar o `DIOMIKA_DESKTOP_GATE` e as sessões (runbook §7).
+- sentry-sdk 2.25 → 3.1 (o init antigo rebentava: `transaction_style` e `send_default_pii` deixaram de existir; o
+  código aceita as duas versões) e cryptography 50 → 51.
+- Testes: pytest 8.3 → 9.2 e pytest-asyncio 0.26 → 1.5 (têm de subir juntos; saiu a fixture `event_loop` dos E2E,
+  que a 1.x ignora). boto3 1.45.1 e starlette 1.11 no `requirements.lock`.
+- uvicorn 0.57 → 0.58 (starlette 1.11.2 no lock).
+- API: fastapi 0.165, uvicorn 0.54, pydantic 2.14, supabase 2.34, redis 8.2 (era 5.2; testado contra um Redis real:
+  cache, versão do catálogo, rate limit e sessões revogáveis), cryptography 50.0.2 e outras menores; `requirements.lock`
+  regenerado (Python 3.12). O httpx fica em 0.28.1: o supabase 2.34 exige `<0.29`. pytest-cov 7.1 nos testes.
+- Loja: vue 3.5, supabase-js 2.120, vite 8.4.4, oxlint 1.98 (apanhou dois imports sem uso), npm-run-all2 9.1.
+  Ficam onde estavam o posthog-js 1.417 e o vue-router 5.1: as versões novas gravam no navegador chaves que a política de
+  cookies não lista (`__ph_opt_in_out_…_out_at`, `vue-router:scroll`) e o PostHog 1.461 deixou de enviar os web vitals
+  nos testes. Actualizar só junto com a política de cookies.
+- Backoffice: vue 3.5.47, vue-router 5.7, electron-updater 6.8.11, jszip 3.10.2, vite 8.4.4. O Electron 45 fica à parte.
+- API (2.ª leva, a do Dependabot sem o httpx 0.29): fastapi 0.168.1, uvicorn 0.57, supabase 2.34.2, redis 8.2.1, boto3 1.45
+  (traz o python-dateutil 4.0, só usado pelo botocore), reportlab 5.1.3, pyotp 2.12.5; locust 2.48 nos testes.
+- Dependabot: deixa de propor o posthog-js e o vue-router da loja (até a política de cookies ser actualizada) e o
+  httpx 0.29+ (o supabase não o aceita); as actualizações da imagem Docker passam a olhar para o `Dockerfile` da raiz
+  (procurava em `deploy/`, onde já não há nenhum).
+
 ## Segurança e CI — 2026-11-18 a 2026-12-13
 
 - Loja: DOMPurify 3.5.1 (GHSA-hrxw-jjj6-2g2j, chega pelo `posthog-js`).

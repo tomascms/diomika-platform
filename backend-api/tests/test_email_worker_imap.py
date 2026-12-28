@@ -74,6 +74,34 @@ def test_imap_connect_uses_timeout(monkeypatch):
     connect.assert_called_once_with("imap.test", 993, timeout=30)
 
 
+def _run_inbox(monkeypatch, tmp_path, messages, processed):
+    for name, value in (("IMAP_SERVER", "imap.test"), ("IMAP_PORT", 993), ("MAIL_USERNAME", "u"), ("MAIL_PASSWORD", "p")):
+        monkeypatch.setattr(email_worker, name, value)
+    monkeypatch.setattr(email_worker, "BACKEND_ROOT", tmp_path)
+    imap = FakeImap(messages)
+    imap.login = lambda *_a: ("OK", [b""])
+    imap.logout = lambda: ("BYE", [b""])
+    with patch.object(email_worker, "_load_state", return_value=set(processed)), patch.object(
+        email_worker.imaplib, "IMAP4_SSL", return_value=imap
+    ), patch.object(email_worker, "_find_sent_folder", return_value=None), patch.object(
+        email_worker, "_save_state"
+    ) as save:
+        email_worker.process_inbox()
+    return save
+
+
+def test_estado_sem_novidades_nao_e_regravado(monkeypatch, tmp_path):
+    # Regravava até 5000 chaves a cada 30 s; um timeout nessa escrita chegou ao Sentry (2026-12-25).
+    save = _run_inbox(monkeypatch, tmp_path, {"10": _mail("Re: pedido [Ref: #abcd1234]")}, {"INBOX:10"})
+    save.assert_not_called()
+
+
+def test_estado_com_chave_nova_e_gravado(monkeypatch, tmp_path):
+    save = _run_inbox(monkeypatch, tmp_path, {"20": _mail("Ref: # sem código")}, set())
+    save.assert_called_once()
+    assert "INBOX:20" in save.call_args.args[0]
+
+
 def _run_loop(monkeypatch, tmp_path, ages_min):
     """Corre o `_maintenance_loop` real, uma volta por item de `ages_min` (idade do heartbeat em
     minutos; None = ainda sem ficheiro). Devolve (alertas acumulados no fim de cada volta, alertas)."""

@@ -310,6 +310,7 @@ def process_inbox():
         return
 
     processed = _load_state()
+    loaded = set(processed)
     mail = None
     try:
         # Sem timeout, uma leitura num socket meio-morto bloqueava a thread para sempre (API-01);
@@ -326,7 +327,10 @@ def process_inbox():
         else:
             logger.warning("Pasta de enviados nao encontrada")
 
-        _save_state(processed)
+        # Só grava quando há chaves novas: antes regravava até 5000 chaves a cada 30 s (~2900 escritas/dia
+        # no Supabase), e cada uma era mais uma hipótese de timeout.
+        if processed != loaded:
+            _save_state(processed)
 
         heartbeat = heartbeat_path(BACKEND_ROOT)
         heartbeat.parent.mkdir(parents=True, exist_ok=True)

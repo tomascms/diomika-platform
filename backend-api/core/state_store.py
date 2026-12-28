@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -35,9 +36,19 @@ def save(name: str, value: Any) -> None:
     if _supabase():
         from core.database import get_db
 
-        get_db().table("app_state").upsert(
-            {"key": name, "value": value, "updated_at": datetime.now(timezone.utc).isoformat()}
-        ).execute()
+        import httpx
+
+        row = {"key": name, "value": value, "updated_at": datetime.now(timezone.utc).isoformat()}
+        # O upsert por chave é idempotente: uma segunda tentativa não duplica nada. O _RetryTransport só
+        # repete GETs, e um timeout isolado do Supabase rebentava o ciclo do worker de email (Sentry, 2026-12-25).
+        for attempt in range(2):
+            try:
+                get_db().table("app_state").upsert(row).execute()
+                return
+            except (httpx.TimeoutException, httpx.ConnectError):
+                if attempt:
+                    raise
+                time.sleep(1.0)
         return
     path = DATA_DIR / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)

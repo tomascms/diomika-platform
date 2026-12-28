@@ -45,9 +45,11 @@ jobs:
           python-version: "3.12"
 
       - name: pip-audit (requirements.txt da API)
+        # CVE-2026-137940 (Pillow 13.0.0, sem versão corrigida a 2026-12-28): só rebenta com ImageMath
+        # (divisão/módulo por -1), que a API não usa. Tirar a excepção quando sair o Pillow corrigido.
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt --strict --progress-spinner off
+          pip-audit -r requirements.txt --strict --progress-spinner off --ignore-vuln CVE-2026-137940
 
       - uses: actions/setup-node@v7
         with:

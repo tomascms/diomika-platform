@@ -1,5 +1,5 @@
 import { ensureSupabase, supabaseConfigured } from '@/lib/supabase'
-import { PHYSICAL_CATALOG_TABLES, getCatalogMeta, getTipoConfig } from '@/lib/catalogMeta'
+import { PHYSICAL_CATALOG_TABLES, getTipoConfig } from '@/lib/catalogMeta'
 import { slugifyName } from '@/lib/catalogRoutes'
 
 // Esquema unificado: 3 tabelas físicas partilhadas por todas as categorias,

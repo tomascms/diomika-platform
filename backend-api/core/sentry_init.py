@@ -28,20 +28,61 @@ def init_sentry() -> bool:
         dsn=dsn,
         environment=env,
         traces_sample_rate=max(0.0, min(1.0, sample)),
-        send_default_pii=False,
         ignore_errors=[
             KeyboardInterrupt,
             SystemExit,
         ],
         before_send=_before_send,
         integrations=[
-            StarletteIntegration(transaction_style="endpoint"),
-            FastApiIntegration(transaction_style="endpoint"),
+            StarletteIntegration(**_integration_kwargs()),
+            FastApiIntegration(**_integration_kwargs()),
             logging_integration,
         ],
+        **_privacy_options(),
     )
     logger.info("Sentry activo (env=%s, traces=%.2f)", env, sample)
     return True
+
+
+def _sdk_major() -> int:
+    import sentry_sdk
+
+    try:
+        return int(str(sentry_sdk.VERSION).split(".")[0])
+    except ValueError:
+        return 0
+
+
+def _integration_kwargs() -> dict:
+    # No sentry-sdk 3 o nome da transacção já é o do endpoint e o argumento deixou de existir.
+    return {"transaction_style": "endpoint"} if _sdk_major() < 3 else {}
+
+
+def _privacy_options() -> dict:
+    """Sem dados pessoais nem tokens no Sentry (RGPD).
+
+    sentry-sdk 2: send_default_pii=False. O 3 trocou-o por data_collection, que por omissão recolhe a identidade do
+    utilizador, cookies, corpos HTTP e query strings: aqui nada disso (os formulários levam emails e nomes).
+    Nas duas: sem variáveis locais nos stack traces. Levavam o pedido ASGI inteiro, com o
+    `Authorization: Bearer` do backoffice, o IP e os emails do formulário (teste_sentry_privacidade).
+    """
+    if _sdk_major() < 3:
+        return {"send_default_pii": False, "include_local_variables": False}
+    return {
+        "data_collection": {
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "url_query_params": {"mode": "off"},
+            "stack_frame_variables": False,
+            # O denylist por omissão já filtra authorization e cookie; o IP do visitante e o gate do backoffice
+            # (x-diomika-desktop, que não tem nenhuma das palavras do denylist) também não vão.
+            "http_headers": {"request": {"mode": "denylist", "terms": [*_IP_HEADERS, "x-diomika-desktop"]}},
+        }
+    }
+
+
+_IP_HEADERS = ("x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip", "forwarded")
 
 
 def _transaction_name(event: dict) -> str:

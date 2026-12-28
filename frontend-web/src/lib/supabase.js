@@ -5,7 +5,6 @@ import {
   storageBucket,
   normalizeStorageUrl,
   storageObjectPath,
-  getImageUrl,
 } from '@/lib/supabaseConfig'
 
 export {
